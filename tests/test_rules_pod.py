@@ -161,8 +161,21 @@ def test_pull_policy_always_satisfies_kg017():
     assert "KG017" not in ids(text)
 
 
-def test_pull_policy_ifnotpresent_on_a_fixed_tag_fires():
+def test_pull_policy_ifnotpresent_on_a_fixed_tag_is_fine():
+    """A pinned tag with IfNotPresent is the recommended pairing. The old
+    assertion codified the inverted condition: it fired here and stayed
+    silent on the mutable-tag case that actually allows a stale image."""
     text = pod("  containers:\n    - name: c\n      image: nginx:1.25\n      imagePullPolicy: IfNotPresent\n")
+    assert "KG017" not in ids(text)
+
+
+def test_pull_policy_ifnotpresent_on_a_mutable_tag_fires():
+    text = pod("  containers:\n    - name: c\n      image: nginx:latest\n      imagePullPolicy: IfNotPresent\n")
+    assert "KG017" in ids(text)
+
+
+def test_pull_policy_never_on_a_mutable_tag_fires():
+    text = pod("  containers:\n    - name: c\n      image: nginx\n      imagePullPolicy: Never\n")
     assert "KG017" in ids(text)
 
 

@@ -364,11 +364,17 @@ def _check_container(ctx: _Ctx, resource: Resource, pod_spec: Any, container: Co
             pull_policy = container.body.get("imagePullPolicy")
             # k8s defaults: Always for :latest/absent, IfNotPresent otherwise
             effective = sval(pull_policy) or ("Always" if mutable else "IfNotPresent")
-            if not mutable and effective.lower() != "always":
+            # The hazard runs one way only: a *mutable* tag with a policy other
+            # than Always lets a node keep serving a stale, cached image after
+            # the tag has been republished. A pinned tag plus IfNotPresent is
+            # the recommended setting, not a finding -- the old condition was
+            # inverted and flagged exactly the correct configuration while
+            # staying silent on the dangerous one.
+            if mutable and effective.lower() != "always":
                 ctx.emit(
                     "KG017",
                     key_line(container.body, "imagePullPolicy", image_line),
-                    f"imagePullPolicy = {effective}",
+                    f"可变 tag 配 imagePullPolicy = {effective}：节点可能复用缓存的旧镜像",
                     label,
                 )
 
