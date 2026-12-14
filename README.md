@@ -67,8 +67,12 @@ wiring, and RBAC resolved through every binding into what each subject can
 
 ## Quick start (3 steps)
 
+> **Not on PyPI yet.** The commands below install the `v1` tag straight from
+> git; the name on PyPI is reserved but nothing is published there. `pip
+> install kubeguard` would 404 today.
+
 ```bash
-pip install kubeguard
+pip install "kubeguard @ git+https://github.com/xuange-hu/kubeguard@v1"
 
 kubeguard demo                      # 1. write a broken manifest, audit it
 kubeguard scan .                    # 2. audit your own manifests
@@ -179,7 +183,7 @@ NetworkPolicy 覆盖、Service/Ingress 连通性、ServiceAccount 存在性检�
 ## 三步跑通
 
 ```bash
-pip install kubeguard
+pip install "kubeguard @ git+https://github.com/xuange-hu/kubeguard@v1"
 
 kubeguard demo                      # 1. 写一份故意写错的清单并审计它
 kubeguard scan .                    # 2. 审计自己的 manifests
