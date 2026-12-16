@@ -118,6 +118,7 @@ class _Ctx:
     findings: list[Finding]
     options: Options
     suppressed: int = 0
+    sa_token_disabled: set = field(default_factory=set)
 
     def snippet(self, line: int) -> str:
         if 0 < line <= len(self.lines):
@@ -246,7 +247,7 @@ def _check_workload(ctx: _Ctx, resource: Resource, pod_spec: Any) -> None:
     # service account wiring
     sa_name, sa_line = pod_service_account(resource)
     automount = pod_spec.get("automountServiceAccountToken")
-    if not _is_false(automount):
+    if not _is_false(automount) and (resource.namespace, sa_name) not in ctx.sa_token_disabled:
         ctx.emit(
             "KG021",
             key_line(pod_spec, "automountServiceAccountToken", resource.line),
@@ -432,8 +433,8 @@ def _check_rbac(ctx: _Ctx, resource: Resource) -> None:
         role_ref = dig(resource.body, "roleRef")
         role_name = sval(role_ref.get("name")) if is_map(role_ref) else ""
         ref_line = key_line(resource.body, "roleRef", resource.line)
-        if role_name in ("cluster-admin", "admin") and kind == "clusterrolebinding":
-            ctx.emit("KG035", ref_line, f"ClusterRoleBinding 指向 {role_name}")
+        if role_name == "cluster-admin" or (role_name == "admin" and kind == "clusterrolebinding"):
+            ctx.emit("KG035", ref_line, f"{resource.kind} 指向 {role_name}")
         subjects = dig(resource.body, "subjects")
         for index, subject in seq_items(subjects):
             if not is_map(subject):
@@ -641,6 +642,13 @@ def scan_path(root: str, options: Options | None = None) -> Report:
 def _run(manifest: ManifestSet, sources: dict[str, list[str]], options: Options, root: str) -> Report:
     findings: list[Finding] = []
     by_file: dict[str, list[Resource]] = {}
+    # ServiceAccounts that disable token automountment at their own level.
+    sa_token_disabled = {
+        (r.namespace, r.name)
+        for r in manifest.resources
+        if r.kind.lower() == "serviceaccount"
+        and _is_false(dig(r.body, "automountServiceAccountToken"))
+    }
     for resource in manifest.resources:
         by_file.setdefault(resource.path, []).append(resource)
 
@@ -652,6 +660,7 @@ def _run(manifest: ManifestSet, sources: dict[str, list[str]], options: Options,
                 resource=resource,
                 findings=findings,
                 options=options,
+                sa_token_disabled=sa_token_disabled,
             )
             pod_spec = pod_spec_of(resource)
             if pod_spec is not None:
@@ -667,6 +676,7 @@ def _run(manifest: ManifestSet, sources: dict[str, list[str]], options: Options,
             resource=resource,
             findings=findings,
             options=options,
+            sa_token_disabled=sa_token_disabled,
         )
 
     _check_graph(ctx_for, manifest)
@@ -704,6 +714,10 @@ def scan_files(paths: list[str], options: Options | None = None) -> Report:
             if account not in merged.summary.service_accounts:
                 merged.summary.service_accounts.append(account)
         merged.summary.runs_as_root += report.summary.runs_as_root
+        # A parse failure in any scanned path must survive the merge: the
+        # merged report is what cmd_scan grades, and dropping errors here turns
+        # "scan incomplete" into "clean" (exit 0) in CI.
+        merged.summary.errors.extend(report.summary.errors)
     if merged is None:
         merged = Report(path="", findings=[], summary=ManifestSummary())
     merged.findings.sort(key=lambda f: (-f.rule.severity_rank, f.path, f.line, f.rule.id))

@@ -102,6 +102,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
     else:
         _emit(render_report(report, color=color), args.output)
 
+    if report.summary.errors:
+        return EXIT_ERROR
     if args.fail_on != "none":
         floor = SEVERITY_ORDER.index(parse_severity(args.fail_on))
         if any(f.rule.severity_rank >= floor for f in report.findings):
@@ -111,6 +113,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
     # 否则 CI 会把"未渲染的 Helm 模板 / 坏 YAML"当成通过。
     if report.summary.errors:
         return EXIT_ERROR
+    if args.fail_on != "none":
+        floor = SEVERITY_ORDER.index(parse_severity(args.fail_on))
+        if any(f.rule.severity_rank >= floor for f in report.findings):
+            return EXIT_FINDINGS
     return EXIT_OK
 
 
