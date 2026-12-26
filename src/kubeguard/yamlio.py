@@ -113,19 +113,35 @@ def _strip_comment(text: str) -> str:
     """
     quote: str | None = None
     out: list[str] = []
-    for i, ch in enumerate(text):
+    i = 0
+    while i < len(text):
+        ch = text[i]
         if quote:
+            if quote == '"' and ch == "\\" and i + 1 < len(text):
+                out.append(ch)
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if quote == "'" and ch == "'" and i + 1 < len(text) and text[i + 1] == "'":
+                out.append("''")
+                i += 2
+                continue
             out.append(ch)
             if ch == quote:
                 quote = None
+            i += 1
             continue
-        if ch in "\"'":
+        # A quote only opens a quoted scalar at a token boundary; an apostrophe
+        # inside a plain scalar (`bob's app # note`) is not a quote.
+        if ch in "\"'" and (i == 0 or text[i - 1] in " \t[{,:"):
             quote = ch
             out.append(ch)
+            i += 1
             continue
         if ch == "#" and (i == 0 or text[i - 1] in " \t"):
             break
         out.append(ch)
+        i += 1
     return "".join(out).rstrip()
 
 
@@ -450,7 +466,10 @@ def load_documents(text: str) -> list[Any]:
     lines = _normalize(text)
     starts = [0]
     for idx, raw in enumerate(lines):
-        stripped = raw.strip()
+        # Document markers are only structural at column 0; an indented `---`
+        # or `...` is content (typically inside a block scalar) and splitting
+        # on it silently truncates the document.
+        stripped = raw.rstrip()
         if not _MARKER.match(stripped):
             continue
         # `---` opens a new document; `...` closes the current one.

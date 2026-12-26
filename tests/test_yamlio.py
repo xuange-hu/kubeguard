@@ -158,3 +158,42 @@ def test_block_sequence_of_plain_scalars_is_kept():
     doc2 = loads("resources:\n  - pods\n  - secrets\n")
     assert list(doc2["resources"]) == ["pods", "secrets"]
 
+
+def test_indented_document_markers_inside_block_scalar_are_content():
+    """`---` / `...` only separate documents at column 0.
+
+    Indented markers are ordinary block-scalar text (embedded YAML in a
+    ConfigMap, for instance); splitting on them truncated the document and
+    turned the tail into a bogus second document.
+    """
+    text = (
+        "apiVersion: v1\n"
+        "kind: ConfigMap\n"
+        "metadata:\n"
+        "  name: cfg\n"
+        "data:\n"
+        "  notes: |\n"
+        "    first\n"
+        "    ---\n"
+        "    ...\n"
+        "    second\n"
+    )
+    docs = load_documents(text)
+    assert len(docs) == 1
+    assert docs[0]["data"]["notes"] == "first\n---\n...\nsecond\n"
+
+
+def test_escaped_quote_does_not_end_comment_scan():
+    doc = loads('command: "echo \\" # hi"\n')
+    assert doc["command"] == 'echo " # hi'
+
+
+def test_apostrophe_in_plain_scalar_does_not_hide_comment():
+    doc = loads("note: bob's app # trailing comment\n")
+    assert doc["note"] == "bob's app"
+
+
+def test_doubled_single_quote_keeps_comment_out_of_quoted_scalar():
+    doc = loads("msg: 'it''s # fine' # note\n")
+    assert doc["msg"] == "it's # fine"
+
