@@ -9,9 +9,8 @@
 [![dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](pyproject.toml)
 [![mcp](https://img.shields.io/badge/MCP-5%20tools-blueviolet)](https://modelcontextprotocol.io)
 
-**Kubernetes manifest audit that reads the relationships, not just the objects.**
-37 deterministic rules · zero dependencies · every finding carries `file:line` ·
-SARIF straight into GitHub code scanning · MCP server for Claude Code / Cursor.
+**30-second pitch (copy-paste)**
+Kubernetes manifest audit that reads the relationships, not just the objects. 37 deterministic rules · zero dependencies · every finding carries `file:line` · SARIF straight into GitHub code scanning · MCP server for Claude Code / Cursor.
 
 ```bash
 kubeguard demo && kubeguard scan ./kubeguard-demo
